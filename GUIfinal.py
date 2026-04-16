@@ -13,9 +13,10 @@ from kivy.clock import Clock
 from kivy.properties import StringProperty, BooleanProperty
 from kivy.metrics import dp
 from kivy.uix.button import Button
-from kivy.uix.label import Label
-from kivy.uix.image import Image
-from kivy.uix.textinput import TextInput
+
+DELIVERY_ACK_TEXTS = {"message received", "delivered", "message delivered"}
+MESSAGE_PREFIX = "MSG|"
+
 
 def resource_path(relative_path):
     try:
@@ -24,13 +25,13 @@ def resource_path(relative_path):
         base_path = os.path.abspath(".")
     return os.path.join(base_path, relative_path).replace("\\", "/")
 
+
 def get_base_dir():
-    """Returns the directory where the executable or script is located."""
     if getattr(sys, 'frozen', False):
         return os.path.dirname(sys.executable)
     return os.path.abspath(".")
 
-# --- KV UI DESIGN ---
+
 KV = """
 #:import hex kivy.utils.get_color_from_hex
 
@@ -55,7 +56,7 @@ KV = """
                 size: self.size
                 pos: self.pos
                 radius: [dp(15), dp(15), 0, dp(15)] if root.is_sender else [dp(15), dp(15), dp(15), 0]
-        
+
         Label:
             text: root.sender_name
             size_hint_y: None
@@ -80,7 +81,7 @@ KV = """
             size_hint_y: None
             height: dp(15)
             orientation: 'horizontal'
-            
+
             Label:
                 text: "⚠ " + root.error_type if root.is_failed else (root.delivery_status if (root.is_sender and root.sender_name != "CDRRMO MAIN OFFICE") else "")
                 font_size: '9sp'
@@ -107,7 +108,7 @@ KV = """
         orientation: 'vertical'
         padding: [dp(30), dp(40)]
         spacing: dp(15)
-        
+
         Image:
             source: app.get_asset('logo.png')
             size_hint_y: 0.2
@@ -170,7 +171,7 @@ KV = """
             source: app.get_asset('logo.png')
             fit_mode: "contain"
             size_hint_y: 0.5
-        
+
         Label:
             text: "Station: [b]" + app.barangay_name + "[/b]"
             markup: True
@@ -218,31 +219,94 @@ KV = """
             source: app.get_asset('1.png')
     BoxLayout:
         orientation: 'vertical'
-        padding: [dp(20), dp(30), dp(20), dp(30)]
-        spacing: dp(15)
-        Label:
-            text: "ABOUT AltCom 2.0"
-            font_size: '22sp'
-            color: (0,0,0,1)
-            bold: True
-            size_hint_y: None
-            height: dp(50)
-        
-        Label:
-            text: "Alternative Communication System\\nDesigned for Disaster Response"
-            color: (0,0,0,1)
-            halign: 'center'
-            font_size: '14sp'
-
-        Widget:
-        
+        padding: [dp(18), dp(20), dp(18), dp(24)]
+        spacing: dp(14)
+        ScrollView:
+            do_scroll_x: False
+            bar_width: dp(4)
+            AnchorLayout:
+                anchor_x: 'center'
+                anchor_y: 'top'
+                size_hint_y: None
+                height: about_card.height + dp(20)
+                BoxLayout:
+                    id: about_card
+                    orientation: 'vertical'
+                    size_hint: (None, None)
+                    width: root.width - dp(36)
+                    height: self.minimum_height
+                    padding: [dp(18), dp(24), dp(18), dp(24)]
+                    spacing: dp(12)
+                    canvas.before:
+                        Color:
+                            rgba: (1, 1, 1, 0.82)
+                        RoundedRectangle:
+                            pos: self.pos
+                            size: self.size
+                            radius: [dp(18)]
+                    Image:
+                        source: app.get_asset('logo.png')
+                        size_hint_y: None
+                        height: dp(90)
+                        fit_mode: "contain"
+                    Label:
+                        text: "PROJECT TITLE"
+                        font_size: '17sp'
+                        bold: True
+                        color: (0, 0, 0, 1)
+                        size_hint_y: None
+                        height: self.texture_size[1]
+                        text_size: (self.width, None)
+                        halign: 'center'
+                    Label:
+                        text: "AltCom 2.0: A LoRa-Based Alternative Emergency\\nCommunication System Supporting Resilient\\nInfrastructure and Disaster-Risk Reduction"
+                        font_size: '14sp'
+                        color: (0, 0, 0, 1)
+                        size_hint_y: None
+                        height: self.texture_size[1]
+                        text_size: (self.width, None)
+                        halign: 'center'
+                    Label:
+                        text: "RESEARCH PROMOTER"
+                        font_size: '17sp'
+                        bold: True
+                        color: (0, 0, 0, 1)
+                        size_hint_y: None
+                        height: self.texture_size[1]
+                        text_size: (self.width, None)
+                        halign: 'center'
+                    Label:
+                        text: "Engr. Zenaida L. Agustin"
+                        font_size: '15sp'
+                        color: (0, 0, 0, 1)
+                        size_hint_y: None
+                        height: self.texture_size[1]
+                        text_size: (self.width, None)
+                        halign: 'center'
+                    Label:
+                        text: "RESEARCH MEMBERS"
+                        font_size: '17sp'
+                        bold: True
+                        color: (0, 0, 0, 1)
+                        size_hint_y: None
+                        height: self.texture_size[1]
+                        text_size: (self.width, None)
+                        halign: 'center'
+                    Label:
+                        text: "Fredmar Andrada  |  Justine Arizo\\nRichard Berto  |  June Calanoga\\nRussel Cawayan  |  James Ibarra\\nJoshtein Mangaoang  |  Jairus Martes"
+                        font_size: '14sp'
+                        color: (0, 0, 0, 1)
+                        size_hint_y: None
+                        height: self.texture_size[1]
+                        text_size: (self.width, None)
+                        halign: 'center'
         Button:
             text: "BACK"
-            size_hint: (None, None)
-            size: (dp(200), dp(55))
-            pos_hint: {'center_x': 0.5}
-            background_color: hex('#0047AB')
+            size_hint_y: None
+            height: dp(54)
             background_normal: ''
+            background_color: hex('#0047AB')
+            bold: True
             on_release: app.root.current = 'main_menu'
 
 <MessagingScreen>:
@@ -273,7 +337,7 @@ KV = """
                 background_color: hex('#003580')
                 bold: True
                 on_release: app.root.current = 'main_menu'
-            
+
             Image:
                 source: app.get_asset('logo.png')
                 size_hint_x: None
@@ -281,7 +345,7 @@ KV = """
                 allow_stretch: True
                 keep_ratio: True
                 pos_hint: {'center_y': 0.5}
-            
+
             BoxLayout:
                 orientation: 'horizontal'
                 size_hint_x: None
@@ -327,7 +391,7 @@ KV = """
                 Rectangle:
                     pos: self.pos
                     size: self.size
-            
+
             Button:
                 text: "CLEAR"
                 size_hint_x: None
@@ -365,6 +429,7 @@ KV = """
                 on_release: root.send_message()
 """
 
+
 class MessageBubble(BoxLayout):
     msg_id = StringProperty()
     sender_name = StringProperty()
@@ -374,6 +439,7 @@ class MessageBubble(BoxLayout):
     is_sender = BooleanProperty(True)
     is_failed = BooleanProperty(False)
     error_type = StringProperty("NONE")
+
 
 class LoginScreen(Screen):
     ALL_BARANGAYS = sorted(["Irisan", "Pacdal", "Camp 7", "CDRRMO MAIN OFFICE", "Bakakeng", "Loakan"])
@@ -397,8 +463,14 @@ class LoginScreen(Screen):
         app.barangay_name = self.selected_name
         app.root.current = 'main_menu'
 
-class MainMenu(Screen): pass
-class AboutScreen(Screen): pass
+
+class MainMenu(Screen):
+    pass
+
+
+class AboutScreen(Screen):
+    pass
+
 
 class MessagingScreen(Screen):
     def clear_messages(self):
@@ -409,10 +481,10 @@ class MessagingScreen(Screen):
         folder = os.path.join(base, "logs")
         if not os.path.exists(folder):
             os.makedirs(folder)
-        
+
         timestamp_str = datetime.now().strftime('%Y-%m-%d_%H-%M-%S')
         filename = os.path.join(folder, f"LOG_{timestamp_str}.txt")
-        
+
         try:
             with open(filename, "w", encoding="utf-8") as f:
                 f.write(f"Station: {App.get_running_app().barangay_name}\n\n")
@@ -420,41 +492,65 @@ class MessagingScreen(Screen):
                 for bubble in messages:
                     if isinstance(bubble, MessageBubble):
                         f.write(f"[{bubble.timestamp}] {bubble.sender_name}: {bubble.message_text}\n")
-            
+
             self.ids.save_logs_btn.text = "SAVED"
             Clock.schedule_once(lambda dt: setattr(self.ids.save_logs_btn, 'text', 'EXPORT'), 2)
         except Exception as e:
             print(f"Export failed: {e}")
 
+    def mark_message_delivered(self, msg_id=None):
+        for bubble in self.ids.msg_list.children:
+            if not isinstance(bubble, MessageBubble):
+                continue
+            if not bubble.is_sender or bubble.is_failed:
+                continue
+            if bubble.delivery_status == "Delivered":
+                continue
+            if msg_id and bubble.msg_id != msg_id:
+                continue
+            bubble.delivery_status = "Delivered"
+            return True
+        return False
+
     def add_bubble_ui(self, user, text, is_me, timestamp, msg_id, failed=False, error_type="NONE"):
-        bubble = MessageBubble(sender_name=user, message_text=text, timestamp=timestamp,
-                               msg_id=msg_id, is_sender=is_me, is_failed=failed, error_type=error_type)
+        bubble = MessageBubble(
+            sender_name=user,
+            message_text=text,
+            timestamp=timestamp,
+            msg_id=msg_id,
+            is_sender=is_me,
+            is_failed=failed,
+            error_type=error_type
+        )
         self.ids.msg_list.add_widget(bubble)
         Clock.schedule_once(lambda dt: setattr(self.ids.scroll_view, 'scroll_y', 0), 0.1)
 
     def send_message(self):
         app = App.get_running_app()
         val = self.ids.ti.text.strip()
-        if not val: return
+        if not val:
+            return
         msg_id = str(int(datetime.now().timestamp()))
-        
+
         if not (app.ser and app.ser.is_open):
             app.process_incoming(app.barangay_name, val, True, msg_id, True, "OFFLINE")
         else:
-            threading.Thread(target=self._threaded_send, args=(val, msg_id)).start()
+            threading.Thread(target=self._threaded_send, args=(val, msg_id), daemon=True).start()
         self.ids.ti.text = ""
 
     def _threaded_send(self, val, msg_id):
         app = App.get_running_app()
         try:
-            app.ser.write(f"{val}\n".encode('utf-8'))
+            payload = app.build_outgoing_payload(val)
+            app.ser.write(f"{payload}\n".encode('utf-8'))
             Clock.schedule_once(lambda dt: app.process_incoming(app.barangay_name, val, True, msg_id))
-        except:
+        except Exception:
             Clock.schedule_once(lambda dt: app.process_incoming(app.barangay_name, val, True, msg_id, True, "HW_ERR"))
+
 
 class MainApp(App):
     is_connected = BooleanProperty(False)
-    esp_status = StringProperty("AC2 DISCONNECTED")
+    esp_status = StringProperty("DISCONNECTED")
     barangay_name = StringProperty("CDRRMO MAIN OFFICE")
     ser = None
 
@@ -472,55 +568,80 @@ class MainApp(App):
     def get_asset(self, name):
         return resource_path(name)
 
-    def process_incoming(self, user, text, is_me, msg_id, failed=False, error_type="NONE"):
-        now = datetime.now()
-        dt = now.strftime("%H:%M:%S")
-        
-         # If the incoming text is an ACK, display it as the user's own message bubble
+    def build_outgoing_payload(self, text):
+        safe_sender = self.barangay_name.replace("|", "/").strip() or "DEVICE"
+        safe_text = text.replace("\n", " ").strip()
+        return f"{MESSAGE_PREFIX}{safe_sender}|{safe_text}"
+
+    def is_delivery_ack(self, user, text):
+        normalized = text.strip().lower()
         if text.startswith("ACK|"):
-            ack_text = text.split("|", 1)[1]
-            if self.root.current == 'messaging_page':
-                self.root.get_screen('messaging_page').add_bubble_ui(
-                    self.barangay_name,
-                    ack_text,
-                    True,
-                    dt,
-                    "0",
-                    False,
-                    "NONE"
-                )
+            return True
+        return user == "DEVICE" and normalized in DELIVERY_ACK_TEXTS
+
+    def parse_serial_line(self, line):
+        clean_line = line.strip()
+        if not clean_line:
+            return None
+        if clean_line == "AC2":
+            return ("SYSTEM", "AC2")
+        if clean_line.startswith("ACK|"):
+            return ("SYSTEM", clean_line)
+        if clean_line.startswith(MESSAGE_PREFIX):
+            parts = clean_line.split("|", 2)
+            if len(parts) == 3:
+                _, sender, message = parts
+                return (sender.strip() or "DEVICE", message)
+        if "|" in clean_line:
+            sender, message = clean_line.split("|", 1)
+            return (sender.strip() or "DEVICE", message)
+        return ("DEVICE", clean_line)
+
+    def process_incoming(self, user, text, is_me, msg_id, failed=False, error_type="NONE"):
+        dt = datetime.now().strftime("%H:%M:%S")
+
+        if text.strip() == "AC2":
+            self.is_connected = True
+            if self.ser and self.ser.is_open:
+                self.esp_status = f"CONNECTED ({self.ser.port})"
+            else:
+                self.esp_status = "CONNECTED TO AC2"
             return
-        
-        # Otherwise, display it normally
+
+        if self.is_delivery_ack(user, text):
+            ack_payload = text.split("|", 1)[1].strip() if "|" in text else ""
+            ack_msg_id = ack_payload if ack_payload.isdigit() else None
+            self.root.get_screen('messaging_page').mark_message_delivered(ack_msg_id)
+            return
+
         if self.root.current == 'messaging_page':
             self.root.get_screen('messaging_page').add_bubble_ui(
                 user, text, is_me, dt, msg_id, failed, error_type
             )
 
     def check_serial_and_status(self, dt):
-        line = ""
         if self.ser and self.ser.is_open:
             try:
                 if self.ser.in_waiting:
                     line = self.ser.readline().decode('utf-8', errors='ignore').strip()
-
                     if not line:
                         return
-                    
-                #Check if the incoming line is an ACK
-                if line.startswith("ACK|"):
-                    self.process_incoming("SYSTEM", line, True, "0")
-                    return
-                    
-                #Handle normal received messages in sender|message format
-                if "|" in line:
-                    sender, msg = line.split("|", 1)
-                    self.process_incoming(sender, msg, False, "0")
 
+                    parsed = self.parse_serial_line(line)
+                    if not parsed:
+                        return
+
+                    sender, msg = parsed
+                    self.process_incoming(sender, msg, False, "0")
             except Exception as e:
                 print(f"DEBUG SERIAL ERROR: {e}")
+                try:
+                    self.ser.close()
+                except Exception:
+                    pass
                 self.ser = None
                 self.is_connected = False
+                self.esp_status = "DISCONNECTED"
         else:
             self.auto_scan()
 
@@ -532,9 +653,11 @@ class MainApp(App):
                     self.is_connected = True
                     self.esp_status = f"CONNECTED ({p.device})"
                     return
-                except: pass
+                except Exception:
+                    pass
         self.is_connected = False
         self.esp_status = "DISCONNECTED"
+
 
 if __name__ == '__main__':
     MainApp().run()
