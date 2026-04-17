@@ -10,12 +10,144 @@ from kivy.lang import Builder
 from kivy.uix.screenmanager import ScreenManager, Screen
 from kivy.uix.boxlayout import BoxLayout
 from kivy.clock import Clock
+from kivy.core.audio import SoundLoader
 from kivy.properties import StringProperty, BooleanProperty
 from kivy.metrics import dp
 from kivy.uix.button import Button
 
 DELIVERY_ACK_TEXTS = {"message received", "delivered", "message delivered"}
 MESSAGE_PREFIX = "MSG|"
+
+BAGUIO_BARANGAYS = [
+    "A. Bonifacio-Caguioa-Rimando (ABCR)",
+    "Abanao-Zandueta-Kayong-Chugum-Otek (AZKCO)",
+    "Alfonso Tabora",
+    "Ambiong",
+    "Andres Bonifacio (Lower Bokawkan)",
+    "Apugan-Loakan",
+    "Asin Road",
+    "Atok Trail",
+    "Aurora Hill Proper (Malvar-Sgt. Floresca)",
+    "Aurora Hill, North Central",
+    "Aurora Hill, South Central",
+    "Bakakeng Central",
+    "Bakakeng North",
+    "Bal-Marcoville (Marcoville)",
+    "Balsigan",
+    "Bayan Park East",
+    "Bayan Park Village",
+    "Bayan Park West (Bayan Park, Leonila Hill)",
+    "BGH Compound",
+    "Brookside",
+    "Brookspoint",
+    "Cabinet Hill-Teacher's Camp",
+    "Camdas Subdivision",
+    "Camp 7",
+    "Camp 8",
+    "Camp Allen",
+    "Campo Filipino",
+    "City Camp Central",
+    "City Camp Proper",
+    "Country Club Village",
+    "Cresencia Village",
+    "Dagsian, Lower",
+    "Dagsian, Upper",
+    "Dizon Subdivision",
+    "Dominican Hill-Mirador",
+    "Dontogan",
+    "DPS Compound",
+    "Engineers' Hill",
+    "Fairview Village",
+    "Ferdinand (Happy Homes-Campo Sioco)",
+    "Fort del Pilar",
+    "Gabriela Silang",
+    "General Emilio F. Aguinaldo (Quirino-Magsaysay, Lower)",
+    "General Luna, Lower",
+    "General Luna, Upper",
+    "Gibraltar",
+    "Greenwater Village",
+    "Guisad Central",
+    "Guisad Sorong",
+    "Happy Hollow",
+    "Happy Homes (Happy Homes-Lucban)",
+    "Harrison-Claudio Carantes",
+    "Hillside",
+    "Holy Ghost Extension",
+    "Holy Ghost Proper",
+    "Honeymoon (Honeymoon-Holy Ghost)",
+    "Imelda R. Marcos (La Salle)",
+    "Imelda Village",
+    "Irisan",
+    "Kabayanihan",
+    "Kagitingan",
+    "Kayang Extension",
+    "Kayang-Hilltop",
+    "Kias",
+    "Legarda-Burnham-Kisad",
+    "Liwanag-Loakan",
+    "Loakan Proper",
+    "Lopez Jaena",
+    "Lourdes Subdivision Extension",
+    "Lourdes Subdivision, Lower",
+    "Lourdes Subdivision, Proper",
+    "Lualhati",
+    "Lucnab",
+    "Magsaysay Private Road",
+    "Magsaysay, Lower",
+    "Magsaysay, Upper",
+    "Malcolm Square-Perfecto (Jose Abad Santos)",
+    "Manuel A. Roxas",
+    "Market Subdivision, Upper",
+    "Middle Quezon Hill Subdivision (Quezon Hill Middle)",
+    "Military Cut-off",
+    "Mines View Park",
+    "Modern Site, East",
+    "Modern Site, West",
+    "MRR-Queen of Peace",
+    "New Lucban",
+    "Outlook Drive",
+    "Pacdal",
+    "Padre Burgos",
+    "Padre Zamora",
+    "Palma-Urbano (Carino-Palma)",
+    "Phil-Am",
+    "Pinget",
+    "Pinsao Pilot Project",
+    "Pinsao Proper",
+    "Poliwes",
+    "Pucsusan",
+    "Quezon Hill Proper",
+    "Quezon Hill, Upper",
+    "Quirino Hill, East",
+    "Quirino Hill, Lower",
+    "Quirino Hill, Middle",
+    "Quirino Hill, West",
+    "Quirino-Magsaysay, Upper (Upper QM)",
+    "Rizal Monument Area",
+    "Rock Quarry, Lower",
+    "Rock Quarry, Middle",
+    "Rock Quarry, Upper",
+    "Saint Joseph Village",
+    "Salud Mitra",
+    "San Antonio Village",
+    "San Luis Village",
+    "San Roque Village",
+    "San Vicente",
+    "Sanitary Camp, North",
+    "Sanitary Camp, South",
+    "Santa Escolastica",
+    "Santo Rosario",
+    "Santo Tomas Proper",
+    "Santo Tomas School Area",
+    "Scout Barrio",
+    "Session Road Area",
+    "Slaughter House Area (Santo Nino Slaughter)",
+    "SLU-SVP Housing Village",
+    "South Drive",
+    "Teodora Alonzo",
+    "Trancoville",
+    "Victoria Village",
+]
 
 
 def resource_path(relative_path):
@@ -442,7 +574,7 @@ class MessageBubble(BoxLayout):
 
 
 class LoginScreen(Screen):
-    ALL_BARANGAYS = sorted(["Irisan", "Pacdal", "Camp 7", "CDRRMO MAIN OFFICE", "Bakakeng", "Loakan"])
+    ALL_BARANGAYS = ["CDRRMO MAIN OFFICE", *BAGUIO_BARANGAYS]
     selected_name = ""
 
     def filter_barangays(self, query):
@@ -550,12 +682,15 @@ class MessagingScreen(Screen):
 
 class MainApp(App):
     is_connected = BooleanProperty(False)
-    esp_status = StringProperty("DISCONNECTED")
+    esp_status = StringProperty("AC2 SCANNING...")
     barangay_name = StringProperty("CDRRMO MAIN OFFICE")
     ser = None
+    serial_port_name = ""
+    notification_sound = None
 
     def build(self):
         Builder.load_string(KV)
+        self.notification_sound = SoundLoader.load(self.get_asset("notify.mp3"))
         self.auto_scan()
         Clock.schedule_interval(self.check_serial_and_status, 0.05)
         sm = ScreenManager()
@@ -573,11 +708,39 @@ class MainApp(App):
         safe_text = text.replace("\n", " ").strip()
         return f"{MESSAGE_PREFIX}{safe_sender}|{safe_text}"
 
+    def play_receive_notification(self):
+        if self.notification_sound is None:
+            return
+        try:
+            self.notification_sound.stop()
+        except Exception:
+            pass
+        try:
+            self.notification_sound.play()
+        except Exception as exc:
+            print(f"Notification sound failed: {exc}")
+
+    def serial_port_is_available(self):
+        if not self.serial_port_name:
+            return False
+        try:
+            return any(p.device == self.serial_port_name for p in serial.tools.list_ports.comports())
+        except Exception as exc:
+            print(f"Port availability check failed: {exc}")
+            return False
+
     def is_delivery_ack(self, user, text):
         normalized = text.strip().lower()
         if text.startswith("ACK|"):
             return True
-        return user == "DEVICE" and normalized in DELIVERY_ACK_TEXTS
+        if normalized not in DELIVERY_ACK_TEXTS:
+            return False
+
+        normalized_user = user.strip().upper()
+        return (
+            normalized_user in {"DEVICE", "REMOTE", "SYSTEM"}
+            or normalized_user.isdigit()
+        )
 
     def parse_serial_line(self, line):
         clean_line = line.strip()
@@ -585,6 +748,17 @@ class MainApp(App):
             return None
         if clean_line == "AC2":
             return ("SYSTEM", "AC2")
+
+        nested_msg_marker = f"|{MESSAGE_PREFIX}"
+        if not clean_line.startswith(MESSAGE_PREFIX) and nested_msg_marker in clean_line:
+            clean_line = clean_line.split(nested_msg_marker, 1)[1]
+            clean_line = f"{MESSAGE_PREFIX}{clean_line}"
+
+        nested_ack_marker = "|ACK|"
+        if not clean_line.startswith("ACK|") and nested_ack_marker in clean_line:
+            clean_line = clean_line.split(nested_ack_marker, 1)[1]
+            clean_line = f"ACK|{clean_line}"
+
         if clean_line.startswith("ACK|"):
             return ("SYSTEM", clean_line)
         if clean_line.startswith(MESSAGE_PREFIX):
@@ -614,6 +788,9 @@ class MainApp(App):
             self.root.get_screen('messaging_page').mark_message_delivered(ack_msg_id)
             return
 
+        if not is_me and text.strip():
+            self.play_receive_notification()
+
         if self.root.current == 'messaging_page':
             self.root.get_screen('messaging_page').add_bubble_ui(
                 user, text, is_me, dt, msg_id, failed, error_type
@@ -622,6 +799,16 @@ class MainApp(App):
     def check_serial_and_status(self, dt):
         if self.ser and self.ser.is_open:
             try:
+                if not self.serial_port_is_available():
+                    try:
+                        self.ser.close()
+                    except Exception:
+                        pass
+                    self.ser = None
+                    self.serial_port_name = ""
+                    self.is_connected = False
+                    self.esp_status = "PLUG IN DEVICE"
+                    return
                 if self.ser.in_waiting:
                     line = self.ser.readline().decode('utf-8', errors='ignore').strip()
                     if not line:
@@ -640,8 +827,9 @@ class MainApp(App):
                 except Exception:
                     pass
                 self.ser = None
+                self.serial_port_name = ""
                 self.is_connected = False
-                self.esp_status = "DISCONNECTED"
+                self.esp_status = "PLUG IN DEVICE"
         else:
             self.auto_scan()
 
@@ -650,13 +838,15 @@ class MainApp(App):
             if any(x in p.description.upper() for x in ["USB", "UART", "CP210", "CH340"]):
                 try:
                     self.ser = serial.Serial(p.device, 115200, timeout=0.1)
+                    self.serial_port_name = p.device
                     self.is_connected = True
                     self.esp_status = f"CONNECTED ({p.device})"
                     return
                 except Exception:
                     pass
+        self.serial_port_name = ""
         self.is_connected = False
-        self.esp_status = "DISCONNECTED"
+        self.esp_status = "PLUG IN DEVICE"
 
 
 if __name__ == '__main__':
